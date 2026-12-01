@@ -23,16 +23,43 @@ def clean(frame):
 def fetch(name):
     if name in SERIES:
         code, dataset, freq = SERIES[name]
-        url = f'https://api.ons.gov.uk/timeseries/{code.lower()}/dataset/{dataset}/data'
-        response = requests.get(url,timeout=30)
+        paths = {
+            'D7G7': '/economy/inflationandpriceindices/timeseries/d7g7/mm23',
+            'IHYQ': '/economy/grossdomesticproductgdp/timeseries/ihyq/qna',
+            'MGSX': '/employmentandlabourmarket/peoplenotinwork/unemployment/timeseries/mgsx/lms',
+            'KAC3': '/employmentandlabourmarket/peopleinwork/earningsandworkinghours/timeseries/kac3/lms'
+        }
+        url = 'https://www.ons.gov.uk/generator'
+        response = requests.get(
+            url,
+            params={'format': 'csv', 'uri': paths[code]},
+            headers={'User-Agent': 'Mozilla/5.0'},
+            timeout=60
+        )
         response.raise_for_status()
-        result = parse_ons(response.json(),freq)
+
+        import csv
+        import re
+
+        rows = []
+        for row in csv.reader(StringIO(response.text)):
+            if len(row) < 2:
+                continue
+            period = row[0].strip().upper()
+            pattern = (
+                r"\d{4} Q[1-4]" if freq == 'quarters'
+                else r"\d{4} (JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|OCT|NOV|DEC)"
+            )
+            if re.fullmatch(pattern, period):
+                rows.append({'date': period, 'value': row[1]})
+
+        result = parse_ons({freq: rows}, freq)
     else:
         url = 'https://www.bankofengland.co.uk/boeapps/database/_iadb-fromshowcolumns.asp'
-        response = requests.get(url,params={'csv.x':'yes','Datefrom':'01/Jan/2000','Dateto':'now','SeriesCodes':'IUDERB3','CSVF':'TN','UsingCodes':'Y','VPD':'Y','VFD':'N'},headers={'User-Agent':'Mozilla/5.0'},timeout=30)
+        response = requests.get(url,params={'csv.x':'yes','Datefrom':'01/Jan/2000','Dateto':'now','SeriesCodes':'IUDBEDR','CSVF':'TN','UsingCodes':'Y','VPD':'Y','VFD':'N'},headers={'User-Agent':'Mozilla/5.0'},timeout=30)
         response.raise_for_status()
         raw = pd.read_csv(StringIO(response.text))
-        result = clean(pd.DataFrame({'date':pd.to_datetime(raw['DATE'],dayfirst=True,errors='coerce'),'value':raw['IUDERB3']}))
+        result = clean(pd.DataFrame({'date':pd.to_datetime(raw['DATE'],dayfirst=True,errors='coerce'),'value':raw['IUDBEDR']}))
     if result.empty:
         raise ValueError('No valid observations returned')
     return result
