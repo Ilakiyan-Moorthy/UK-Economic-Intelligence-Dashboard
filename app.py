@@ -5,6 +5,7 @@ from data import fetch, SERIES
 
 st.set_page_config(page_title='UK Economic Intelligence',layout='wide')
 st.title('UK Economic Intelligence Dashboard')
+st.markdown("**By Ilakiyan Moorthy**")
 st.caption('Official macroeconomic time series | ONS and Bank of England')
 @st.cache_data(ttl=3600,show_spinner=False)
 def load(name):
